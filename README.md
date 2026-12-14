@@ -1,6 +1,6 @@
 # lora-guard
 
-**A small watchdog for LoRA training on a personal GPU.**
+**A small watchdog for LoRA training on a personal GPU** (8 GB to 32 GB).
 It notices when a run quietly slows to a crawl, stops it, frees the GPU, and restarts it from the last checkpoint — so an overnight run still finishes by morning.
 
 [한국어 설명은 README.ko.md](README.ko.md)
@@ -94,6 +94,15 @@ Exit codes: `0` done · trainer's own code if it failed · `3` still slow after 
 - **Prefer a crash to a crawl (Windows).** In the NVIDIA Control Panel → *Manage 3D settings* → **CUDA – Sysmem Fallback Policy**, set *Prefer No Sysmem Fallback* for your Python. Then a spill becomes an out-of-memory error instead of a silent 20× slowdown, and `--retry-on-crash` restarts it.
 - **Give it headroom.** Gradient checkpointing, 8-bit/low-VRAM options, a smaller batch or resolution, and caching latents and text embeddings to disk all lower peak VRAM.
 - **Queue runs, don't overlap them.** Two trainers, or a trainer plus ComfyUI, on one 16 GB card is exactly the situation this tool exists for.
+
+## Bigger cards (24-32 GB)
+
+With an SDXL or SD1.5 LoRA you will rarely fill a 24-32 GB card, and the watchdog will simply never fire. It matters again when you use the extra memory:
+
+- **Large models at full precision.** Flux, Qwen-Image or video models (Wan, HunyuanVideo) in bf16 at high resolution can fill 24-32 GB just as an SDXL run fills 12 GB. Many people turn quantization and low-VRAM options off because they have the room, and that leaves no headroom.
+- **Video LoRAs with offloading (block swap).** These move part of the model to system RAM on purpose, so a slow step is normal. lora-guard learns that slower speed as "normal" and only reacts when it gets several times worse than that, for example when system RAM runs out too.
+- **Doing several things at once.** A big card invites training while ComfyUI, a local LLM or a game also runs. Each one alone fits; together they spill.
+- **Long runs.** At 10+ hours, `--retry-on-crash`, `--time-limit` and `--expect` are useful on any card: one crash at hour 3 should not waste the night.
 
 ## Tests
 
